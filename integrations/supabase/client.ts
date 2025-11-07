@@ -1,10 +1,20 @@
 // Supabase client configuration
-const SUPABASE_URL = "https://aqgkchsnapehyhhwxcba.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxZ2tjaHNuYXBlaHloaHd4Y2JhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjIzMzQ0NzAsImV4cCI6MjA3NzkxMDQ3MH0.am6GN0Z2XFGkBpkMhFqEAYvQhLejjX8DW_mOzYy9U-g";
+const SUPABASE_URL = process.env.NEXT_SUPABASE_URL || "https://aqgkchsnapehyhhwxcba.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = process.env.NEXT_SUPABASE_PUBLISHABLE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxZ2tjaHNuYXBlaHloaHd4Y2JhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjIzMzQ0NzAsImV4cCI6MjA3NzkxMDQ3MH0.am6GN0Z2XFGkBpkMhFqEAYvQhLejjX8DW_mOzYy9U-g";
 
 // Simple session storage
-let currentSession: any = null;
-let currentUser: any = null;
+interface SessionUser {
+  id: string;
+  email: string;
+  user_metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+interface Session {
+  user: SessionUser;
+}
+
+let currentSession: Session | null = null;
 
 // Simplified Supabase client implementation
 export const supabase = {
@@ -18,7 +28,7 @@ export const supabase = {
             const session = JSON.parse(storedSession);
             currentSession = session;
             return { data: { session }, error: null };
-          } catch (error) {
+          } catch {
             localStorage.removeItem('supabase_session');
           }
         }
@@ -69,6 +79,22 @@ export const supabase = {
       } catch (error) {
         // For demo purposes, simulate successful login
         console.log('Demo login for:', credentials.email);
+        
+        // Validate credentials (basic check for demo)
+        if (!credentials.email || !credentials.password) {
+          return {
+            data: { user: null, session: null },
+            error: { message: 'Email and password are required' }
+          };
+        }
+        
+        if (credentials.password.length < 6) {
+          return {
+            data: { user: null, session: null },
+            error: { message: 'Password must be at least 6 characters' }
+          };
+        }
+        
         const user = {
           id: 'demo-user-' + Date.now(),
           email: credentials.email,
@@ -90,7 +116,7 @@ export const supabase = {
       }
     },
     
-    signUp: async (credentials: { email: string; password: string; options?: any }) => {
+    signUp: async (credentials: { email: string; password: string; options?: { data?: Record<string, unknown> } }) => {
       try {
         const response = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
           method: 'POST',
@@ -125,7 +151,7 @@ export const supabase = {
             error: { message: 'Signup failed' }
           };
         }
-      } catch (error) {
+      } catch {
         // For demo purposes, simulate successful signup
         console.log('Demo signup for:', credentials.email);
         return {
@@ -158,7 +184,7 @@ export const supabase = {
   },
   
   from: (table: string) => ({
-    insert: (data: any) => ({
+    insert: (data: Record<string, unknown>) => ({
       select: () => ({
         single: async () => {
           console.log(`Demo insert into ${table}:`, data);
@@ -170,8 +196,8 @@ export const supabase = {
       })
     }),
     
-    select: (columns?: string) => ({
-      eq: (column: string, value: any) => ({
+    select: (_columns?: string) => ({
+      eq: (column: string, value: unknown) => ({
         single: async () => {
           console.log(`Demo select from ${table} where ${column} = ${value}`);
           return {
